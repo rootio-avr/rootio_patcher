@@ -103,6 +103,20 @@ func TestGoLangApp_PlannedModuleIsExemptFromSumDBLikeAPIPatches(t *testing.T) {
 	assert.Contains(t, cmd.Calls[0].Env, "GONOSUMDB=golang.org/x/net,github.com/google/uuid")
 }
 
+func TestGoLangApp_AliasModeExemptsOnlyPlannedModulesBesideAliasHost(t *testing.T) {
+	dir := t.TempDir()
+	goModPath := writeGoMod(t, dir, planGoMod)
+	planPath := filepath.Join(dir, "plan.json")
+	require.NoError(t, os.WriteFile(planPath, []byte(`{"packages": [{"ecosystem": "go", "name": "golang.org/x/net", "action": "upgrade", "version": "v0.17.0-aikido.2"}]}`), 0o644))
+
+	var ignore, packages []rootio.Package
+	cmd := &MockCommandRunner{}
+	require.NoError(t, planApp(goModPath, true, uuidAPIPatch(&ignore, &packages), cmd).WithUpgradePlan(planPath).Run(context.Background()))
+
+	require.Len(t, cmd.Calls, 1)
+	assert.Contains(t, cmd.Calls[0].Env, "GONOSUMDB="+aliasedModuleHost+",golang.org/x/net")
+}
+
 func TestGoLangApp_ReportShowsPlannedVersion(t *testing.T) {
 	dir := t.TempDir()
 	goModPath := writeGoMod(t, dir, planGoMod)

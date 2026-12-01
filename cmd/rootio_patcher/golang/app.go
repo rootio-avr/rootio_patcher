@@ -334,16 +334,19 @@ func (a *App) applyGoModUpdates(ctx context.Context, updates []GoModUpdate) erro
 
 // goEnv returns env vars for the `go mod tidy`/`go mod vendor` step. In aliased mode GONOSUMDB
 // covers the fixed aliased module host; in non-aliased mode it's scoped to just the patched
-// module paths so all other modules still get checksum-verified.
+// module paths so all other modules still get checksum-verified. A planned patch keeps its
+// original module path even in aliased mode, so it is listed there too.
 func (a *App) goEnv(patches []rootio.PackagePatch) []string {
+	noSumDB := []string{}
 	if a.useAlias {
-		return a.buildGoEnv(aliasedModuleHost)
+		noSumDB = append(noSumDB, aliasedModuleHost)
 	}
-	moduleNames := make([]string, len(patches))
-	for i, patch := range patches {
-		moduleNames[i] = patch.PackageName
+	for _, patch := range patches {
+		if !a.useAlias || patch.Planned {
+			noSumDB = append(noSumDB, patch.PackageName)
+		}
 	}
-	return a.buildGoEnv(strings.Join(moduleNames, ","))
+	return a.buildGoEnv(strings.Join(noSumDB, ","))
 }
 
 // replaceTarget returns the module path and version a require should be redirected to for a
